@@ -1,0 +1,11 @@
+name: Ideia
+description: Algo novo pro Velvet
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que eu quero
+      description: Pode mandar print de referência.
+    validations:
+      required: true

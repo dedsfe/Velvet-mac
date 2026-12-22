@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.json">
+<title>Velvet</title>
+<style>
+  :root {
+    --bg: #000;
+    --glass: rgba(28, 26, 25, .62);
+    --line: rgba(255, 255, 255, .10);
+    --text: #f4f4f4;
+    --dim: #9e9e9e;
+    --faint: #6f6f6f;
+    --sel: rgba(34, 44, 72, .92);
+    --sel-line: rgba(90, 111, 160, .45);
+    --accent: #e8c547;
+    --green: #5fd38d;
+    --claude: #d97757;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button, .tab, .key { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: var(--text); overscroll-behavior: none; }
+  html { position: fixed; inset: 0; }
+  body { font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; display: flex; flex-direction: column; }
+
+  header, footer { width: 100%; min-width: 0; }
+  header {
+    position: sticky; top: 0; z-index: 3;
+    padding: calc(var(--safe-t) + 10px) 12px 10px;
+    background: linear-gradient(#000 60%, rgba(0,0,0,0));
+  }
+  .brand { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+  .brand b { font: italic 600 20px/1 "Snell Roundhand", "Apple Chancery", cursive; letter-spacing: .2px; }
+  .status { font-size: 12px; color: var(--faint); display: flex; align-items: center; gap: 6px; }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status.off i { background: #ff5f57; box-shadow: 0 0 8px #ff5f57; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 2px 0; margin-top: -4px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: none; display: flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 12px; border-radius: 12px;
+    background: rgba(255,255,255,.05); border: 0;
+    color: var(--dim); font-size: 13px; font-weight: 500; white-space: nowrap; max-width: 220px;
+    transition: background .2s, color .2s, transform .15s;
+  }
+  .tab:active { transform: scale(.97); }
+  .tab span { overflow: hidden; text-overflow: ellipsis; }
+  .tab.on { background: rgba(255,255,255,.14); color: var(--text); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--faint); }
+  .dot.busy { background: var(--claude); animation: pulse 1.1s ease-in-out infinite; }
+  .dot.attn { background: var(--accent); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  main { flex: 1; min-width: 0; min-height: 0; width: 100%; overflow: auto; padding: 4px 12px 12px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+  .down { position: fixed; right: 16px; z-index: 6; width: 44px; height: 44px; border-radius: 50%; border: 0;
+    background: rgba(40,38,36,.92); color: var(--text); display: none; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .down.on { display: grid; }
+  .down svg { width: 18px; height: 18px; }
+  #screen {
+    margin: 0; font: 12px/1.32 "SF Mono", Menlo, ui-monospace, monospace;
+    white-space: pre; color: #e8e6e3; min-height: 100%;
+  }
+  #screen.fit { white-space: pre; }
+  .cur { background: var(--accent); color: #000; border-radius: 1.5px; }
+  .empty { color: var(--faint); text-align: center; margin-top: 30vh; font-size: 14px; white-space: normal; }
+
+  footer {
+    position: sticky; bottom: 0; z-index: 3;
+    padding: 8px 10px calc(var(--safe-b) + 10px);
+    background: linear-gradient(rgba(0,0,0,0), #000 30%);
+  }
+  .keys { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px 8px; }
+  .keys::-webkit-scrollbar { display: none; }
+  .key {
+    flex: none; min-width: 44px; height: 36px; padding: 0 12px; border-radius: 11px;
+    background: rgba(255,255,255,.07); border: 0; color: var(--text);
+    font: 500 14px/1 -apple-system, system-ui; display: grid; place-items: center;
+  }
+  .key:active { background: rgba(255,255,255,.16); }
+  .key.red { color: #ff8787; }
+  .bar {
+    display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 14px;
+    border-radius: 22px; background: rgba(255,255,255,.08); border: 0;
+  }
+  textarea {
+    flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
+    font: 16px/1.35 -apple-system, system-ui; max-height: 120px; padding: 7px 0;
+  }
+  textarea::placeholder { color: var(--faint); }
+  .send {
+    width: 34px; height: 34px; border-radius: 50%; border: 0; flex: none;
+    background: var(--text); color: #000; display: grid; place-items: center;
+    transition: transform .15s, opacity .2s;
+  }
+  .send:active { transform: scale(.92); }
+  .send svg { width: 17px; height: 17px; }
+  .zoom { background: transparent; border: 0; color: var(--dim); font: 600 13px -apple-system, system-ui, sans-serif; padding: 4px 6px; }
+
+  /* Files from the Mac: a card slides up with the picture and a Save button. */
+  .drop { position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); z-index: 20; display: none;
+    background: rgba(30, 28, 27, .96); border: 0; border-radius: 20px; padding: 12px;
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  .drop.on { display: block; animation: up .28s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .drop .top { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin: 2px 4px 10px; }
+  .drop .top b { color: var(--text); font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 12px; background: #000; }
+  .drop .file { padding: 22px; text-align: center; border-radius: 12px; background: rgba(255,255,255,.05); color: var(--dim); }
+  .drop .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .drop button { flex: 1; height: 44px; border-radius: 12px; border: 0; font: 600 15px -apple-system, system-ui, sans-serif; }
+  .drop .save { background: #f4f4f4; color: #000; }
+  .drop .skip { background: rgba(255,255,255,.08); color: var(--text); flex: 0 0 96px; }
+
+
+  /* agent glyph in each tab: Claude's star turns while it works */
+  .tab { position: relative; }
+  .ic { width: 15px; height: 15px; flex: none; display: grid; place-items: center; color: var(--faint); }
+  .ic svg { width: 15px; height: 15px; display: block; }
+  .ic.claude { color: var(--claude); }
+  .ic.codex { color: #8fb4ff; }
+  .ic.spin svg { animation: spin 2.4s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tab .badge { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid #000; box-shadow: 0 0 10px rgba(232,197,71,.7); }
+  /* the open pane is working: a thin light runs under the tabs */
+  .busybar { height: 2px; margin: 8px 4px 0; border-radius: 2px; background: rgba(255,255,255,.05); overflow: hidden; opacity: 0; transition: opacity .3s; }
+  .busybar.on { opacity: 1; }
+  .busybar i { display: block; width: 38%; height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--claude), transparent); animation: run 1.3s cubic-bezier(.6,0,.4,1) infinite; }
+  @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+  .key.num { color: var(--accent); font-weight: 700; min-width: 40px; }
+  .key svg { width: 16px; height: 16px; }
+  .sep { flex: none; width: 4px; }
+  main.slide-l #screen { animation: inL .22s cubic-bezier(.2,.9,.3,1); }
+  main.slide-r #screen { animation: inR .22s cubic-bezier(.2,.9,.3,1); }
+  @keyframes inL { from { transform: translateX(28px); opacity: .2; } }
+  @keyframes inR { from { transform: translateX(-28px); opacity: .2; } }
+
+  .pair { margin: 22vh 24px 0; text-align: center; }
+  .pair h1 { font-size: 22px; margin: 0 0 8px; }
+  .pair p { color: var(--dim); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <b>Velvet</b>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="zoom" id="zoom" aria-label="Tamanho do texto">Aa</button>
+      <div class="status" id="status"><i></i><span>conectado</span></div>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="busybar" id="busybar"><i></i></div>
+</header>
+
+<main id="main"><pre id="screen"></pre></main>
+<button class="down" id="down" aria-label="Ir pro fim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+
+<footer id="footer">
+  <div class="keys" id="keys">
+    <button class="key" data-k="esc">esc</button>
+    <button class="key num" data-t="1">1</button>
+    <button class="key num" data-t="2">2</button>
+    <button class="key num" data-t="3">3</button>
+    <button class="key" data-k="enter">⏎</button>
+    <span class="sep"></span>
+    <button class="key" data-k="up">↑</button>
+    <button class="key" data-k="down">↓</button>
+    <button class="key" data-k="shift-tab">⇧tab</button>
+    <button class="key" data-k="tab">tab</button>
+    <button class="key" data-k="left">←</button>
+    <button class="key" data-k="right">→</button>
+    <button class="key" data-k="backspace">⌫</button>
+    <span class="sep"></span>
+    <button class="key red" data-k="ctrl-c">⌃C</button>
+  </div>
+  <div class="bar">
+    <textarea id="input" rows="1" placeholder="Mensagem ou comando…" autocapitalize="off" autocomplete="off" autocorrect="on" spellcheck="false"></textarea>
+    <button class="send" id="send" aria-label="Enviar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </div>
+</footer>
+
+<div class="drop" id="drop">
+  <div class="top"><span>Do Mac:</span><b id="dropName"></b><span id="dropMore"></span></div>
+  <div id="dropBody"></div>
+  <div class="acts"><button class="skip" id="dropSkip">Depois</button><button class="save" id="dropSave">Baixar</button></div>
+</div>
+
+<script>
+(() => {
+  // The token arrives in the QR link (#token); after that it lives on this phone.
+  let token = "";
+  try {
+    if (location.hash.length > 1) { localStorage.setItem("velvet-token", location.hash.slice(1)); history.replaceState(null, "", "/"); }
+    token = localStorage.getItem("velvet-token") || "";
+  } catch (_) { token = location.hash.slice(1); }
+
+  const $ = (id) => document.getElementById(id);
+  const screen = $("screen"), tabs = $("tabs"), input = $("input"), main = $("main"), status = $("status");
+  let panes = [], current = null, lastScreen = "", fit = true, stick = true, touching = false;
+  const HIST = 1500;
+  try { fit = localStorage.getItem("velvet-fit") !== "0"; } catch (_) {}
+
+  if (!token) {
+    document.body.innerHTML = '<div class="pair"><h1>Parear com o Velvet</h1><p>No Mac, abra Configurações → Remote control e escaneie o QR code.</p></div>';
+    return;
+  }
+
+  const api = (path, opts = {}) =>
+    fetch(path, { ...opts, headers: { "x-velvet-token": token, "content-type": "application/json" } }).then((r) => {
+      if (r.status === 401) throw new Error("auth");
+      return r.json();
+    });
+
+  const online = (ok) => {
+    status.classList.toggle("off", !ok);
+    status.lastChild.textContent = ok ? "conectado" : "sem conexão";
+  };
+
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  const GLYPH = {
+    claude: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l1.6 6.1 5.1-3.7-3.1 5.5 6.3.6-5.9 2.3 4.4 4.6-6-2-.2 6.3L12 16.4l-2.2 5.8-.2-6.3-6 2 4.4-4.6-5.9-2.3 6.3-.6-3.1-5.5 5.1 3.7z"/></svg>',
+    codex: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/></svg>',
+    agent: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="5"/></svg>',
+    shell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7l5 5-5 5M12 18h7"/></svg>',
+  };
+  const go = (id, dir) => {
+    if (id == null || id === current) return;
+    current = id; lastScreen = ""; stick = true; screen.innerHTML = "";
+    main.classList.remove("slide-l", "slide-r");
+    if (dir) { void main.offsetWidth; main.classList.add(dir > 0 ? "slide-l" : "slide-r"); }
+    renderTabs(); poll();
+    const on = tabs.querySelector(".tab.on");
+    on && on.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
+  function renderTabs() {
+    const cur = panes.find((p) => p.id === current);
+    $("busybar").classList.toggle("on", !!(cur && cur.busy && cur.agent));
+    tabs.innerHTML = "";
+    for (const p of panes) {
+      const b = document.createElement("button");
+      b.className = "tab" + (p.id === current ? " on" : "");
+      const kind = /claude/i.test(p.agent) ? "claude" : /codex/i.test(p.agent) ? "codex" : p.agent ? "agent" : "shell";
+      const ic = document.createElement("i");
+      ic.className = "ic " + kind + (p.busy && kind !== "shell" ? " spin" : "");
+      ic.innerHTML = GLYPH[kind];
+      const t = document.createElement("span");
+      t.textContent = p.title || "Terminal";
+      b.append(ic, t);
+      if (p.attention && p.id !== current) { const bd = document.createElement("i"); bd.className = "badge"; b.append(bd); }
+      b.onclick = () => { const a = panes.findIndex((x) => x.id === current), z = panes.indexOf(p); go(p.id, z - a); };
+      tabs.append(b);
+    }
+  }
+
+  // The pane redraws at the phone's size: Aa switches between big text and more columns.
+  const baseSize = () => (fit ? 12.5 : 10);
+  function cells() {
+    const s = baseSize();
+    // Menlo advance ≈ 0.602em, line height 1.32.
+    return { cols: Math.floor((main.clientWidth - 24) / (s * 0.602)), rows: Math.floor((main.clientHeight - 8) / (s * 1.32)) };
+  }
+  function fitFont(cols) {
+    const w = main.clientWidth - 24;
+    const size = Math.max(5.5, Math.min(baseSize(), w / (cols * 0.602)));
+    screen.style.fontSize = size.toFixed(2) + "px";
+  }
+
+  function renderScreen(data) {
+    let cols = 0, html = "";
+    const [cr, cc] = data.cursor;
+    data.rows.forEach((runs, r) => {
+      let col = 0, line = "";
+      for (const [text, rgb, bold] of runs) {
+        const color = "#" + rgb.toString(16).padStart(6, "0");
+        let t = text;
+        if (r === cr && cc >= col && cc < col + [...t].length) {
+          const chars = [...t], i = cc - col;
+          line += span(chars.slice(0, i).join(""), color, bold) + '<span class="cur">' + esc(chars[i] || " ") + "</span>" + span(chars.slice(i + 1).join(""), color, bold);
+        } else {
+          line += span(t, color, bold);
+        }
+        col += [...t].length;
+      }
+      if (r === cr && cc >= col) line += " ".repeat(cc - col) + '<span class="cur"> </span>';
+      cols = Math.max(cols, col);
+      html += line + "\n";
+    });
+    // Trailing blank lines are just empty screen.
+    screen.innerHTML = html.replace(/\n+$/, "\n");
+    fitFont(Math.max(cols, 40));
+    if (stick) main.scrollTop = main.scrollHeight;
+    showDown();
+  }
+  const downBtn = $("down");
+  const showDown = () => {
+    downBtn.style.bottom = ($("footer").offsetHeight + 10) + "px";
+    downBtn.classList.toggle("on", !stick);
+  };
+  downBtn.onclick = () => { stick = true; main.scrollTo({ top: main.scrollHeight, behavior: "smooth" }); showDown(); };
+  const span = (t, c, b) => (t ? `<span style="color:${c}${b ? ";font-weight:700" : ""}">${esc(t)}</span>` : "");
+
+  async function loadPanes() {
+    try {
+      panes = await api("/api/panes");
+      online(true);
+      if (!panes.some((p) => p.id === current)) current = panes[0] ? panes[0].id : null;
+      renderTabs();
+      if (!panes.length) screen.innerHTML = '<div class="empty">Nenhum terminal aberto no Velvet.</div>';
+    } catch (e) {
+      online(false);
+      if (e.message === "auth") { try { localStorage.removeItem("velvet-token"); } catch (_) {} location.reload(); }
+    }
+  }
+
+  let busy = false;
+  async function poll() {
+    if (busy || current == null || document.hidden) return;
+    // Don't swap the text under a finger that is scrolling: it makes the page jump.
+    if (touching) return;
+    busy = true;
+    const want = current;
+    try {
+      const r = await fetch("/api/screen?id=" + want + "&hist=" + HIST + "&cols=" + cells().cols + "&rows=" + cells().rows, { headers: { "x-velvet-token": token, "x-velvet-have": lastScreen } });
+      online(r.ok || r.status === 204);
+      if (r.status === 200 && want === current) {
+        const data = await r.json();
+        if (data.h !== lastScreen) { lastScreen = data.h; renderScreen(data); }
+      }
+    } catch (_) { online(false); }
+    busy = false;
+  }
+
+  async function send(body) {
+    if (current == null) return;
+    try { await api("/api/input?id=" + current, { method: "POST", body: JSON.stringify(body) }); } catch (_) {}
+    stick = true;
+    setTimeout(poll, 60);
+    setTimeout(poll, 250);
+  }
+
+  $("send").onclick = () => {
+    const text = input.value;
+    input.value = "";
+    autosize();
+    send(text ? { text, key: "enter" } : { key: "enter" });
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); }
+  });
+  const autosize = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; };
+  input.addEventListener("input", autosize);
+
+  for (const k of document.querySelectorAll(".key")) {
+    k.addEventListener("click", () => {
+      navigator.vibrate && navigator.vibrate(8);
+      send(k.dataset.t ? { text: k.dataset.t } : { key: k.dataset.k });
+    });
+  }
+  // Swipe sideways on the screen: next / previous terminal.
+  let sx = 0, sy = 0, st = 0;
+  main.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }, { passive: true });
+  main.addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 600 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (main.scrollWidth > main.clientWidth + 4) return; // wide text scrolls sideways instead
+    const i = panes.findIndex((p) => p.id === current), j = i + (dx < 0 ? 1 : -1);
+    if (panes[j]) go(panes[j].id, dx < 0 ? 1 : -1);
+  }, { passive: true });
+  $("zoom").onclick = () => {
+    fit = !fit;
+    try { localStorage.setItem("velvet-fit", fit ? "1" : "0"); } catch (_) {}
+    lastScreen = "";
+    poll();
+  };
+  main.addEventListener("scroll", () => { stick = main.scrollTop + main.clientHeight >= main.scrollHeight - 30; showDown(); }, { passive: true });
+  main.addEventListener("touchstart", () => { touching = true; }, { passive: true });
+  const release = () => { touching = false; };
+  main.addEventListener("touchend", () => setTimeout(release, 350), { passive: true });
+  main.addEventListener("touchcancel", release, { passive: true });
+  // iOS keyboard: keep the bar right above it instead of the whole page sliding up.
+  const vv = window.visualViewport;
+  if (vv) {
+    const fitVV = () => {
+      document.body.style.height = vv.height + "px";
+      window.scrollTo(0, 0);
+      if (stick) main.scrollTop = main.scrollHeight;
+      showDown();
+    };
+    vv.addEventListener("resize", fitVV);
+    vv.addEventListener("scroll", () => window.scrollTo(0, 0));
+    fitVV();
+  }
+  window.addEventListener("resize", () => { lastScreen = ""; poll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadPanes(); poll(); } });
+
+  // ---------- files from the Mac ----------
+  const drop = $("drop");
+  let inbox = [], showing = null, ready = null;
+  const showDrop = () => {
+    const f = inbox[0];
+    if (!f) { drop.classList.remove("on"); showing = null; return; }
+    if (showing === f.id) return;
+    showing = f.id;
+    const url = "/api/file?id=" + f.id + "&t=" + encodeURIComponent(token);
+    $("dropName").textContent = f.name;
+    $("dropMore").textContent = inbox.length > 1 ? "+" + (inbox.length - 1) : "";
+    $("dropBody").innerHTML = f.image ? '<img src="' + url + '" alt="">' : '<div class="file">' + esc(f.name) + "</div>";
+    drop.classList.add("on");
+    if (navigator.vibrate) navigator.vibrate(20);
+  };
+  const doneDrop = (id) => {
+    fetch("/api/inbox/done?id=" + id, { method: "POST", headers: { "x-velvet-token": token } }).catch(() => {});
+    inbox = inbox.filter((x) => x.id !== id);
+    showing = null;
+    showDrop();
+  };
+  $("dropSkip").onclick = () => { if (inbox[0]) doneDrop(inbox[0].id); };
+  // Save: a plain download, like before (Safari asks "Download?", it lands in Downloads).
+  $("dropSave").onclick = () => {
+    const f = inbox[0];
+    if (!f) return;
+    const a = document.createElement("a");
+    a.href = "/api/file?id=" + f.id + "&dl=1&t=" + encodeURIComponent(token);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => doneDrop(f.id), 400);
+  };
+  async function loadInbox() {
+    try {
+      const r = await fetch("/api/inbox", { headers: { "x-velvet-token": token } });
+      if (!r.ok) return;
+      inbox = await r.json();
+      showDrop();
+    } catch (_) {}
+  }
+  // Velvet updated on the Mac: pick up the new page without you reloading.
+  let build = null;
+  async function checkBuild() {
+    try {
+      const r = await fetch("/api/build", { cache: "no-store", headers: { "x-velvet-token": token } });
+      if (!r.ok) return;
+      const b = await r.text();
+      if (build === null) build = b;
+      else if (b !== build) location.reload();
+    } catch (_) {}
+  }
+  setInterval(checkBuild, 5000);
+  checkBuild();
+  setInterval(loadInbox, 1500);
+  loadInbox();
+
+  loadPanes().then(poll);
+  setInterval(poll, 350);
+  setInterval(loadPanes, 2000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+name: Bug
+description: Algo bugado ou esquisito no Velvet
+labels: [bug]
+body:
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: Cola o print ou vídeo aqui (arrasta o arquivo).
+    validations:
+      required: true
+  - type: textarea
+    id: como
+    attributes:
+      label: Como fazer acontecer de novo
+      placeholder: "1. abri o browser\n2. abri uma imagem\n3. ..."
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Onde
+      options: [Browser, Terminal, Dock/pílulas, Canais, Voz, Outro]
